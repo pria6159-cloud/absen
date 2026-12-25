@@ -1,0 +1,397 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Absensi Siswa - Sekolahan Seribu Bulan</title>
+<style>
+*{box-sizing:border-box;font-family:Arial,sans-serif}
+body{margin:0;background:#f3f6fb;color:#25324a}
+header{background:#173f7a;color:#fff;padding:22px 16px}
+header h1{margin:0;font-size:22px} header p{margin:7px 0 0;color:#dbe8ff}
+nav{display:flex;gap:7px;padding:10px;background:#fff;position:sticky;top:0;z-index:2;box-shadow:0 2px 8px #00000012}
+button{border:0;border-radius:9px;padding:11px 14px;background:#2168bb;color:#fff;font-weight:bold;cursor:pointer}
+button:disabled{opacity:.6;cursor:not-allowed} nav button{flex:1}.active{background:#173f7a}
+main{max-width:1050px;margin:20px auto;padding:0 14px}.card{background:#fff;border-radius:14px;padding:20px;margin-bottom:16px;box-shadow:0 3px 14px #18365a12}
+h2{margin-top:0;color:#173f7a;font-size:19px}.hidden{display:none}
+input,select{width:100%;padding:11px;border:1px solid #ccd5e2;border-radius:8px;margin-top:5px;font:inherit}
+label{display:block;font-weight:bold;font-size:13px;margin-top:12px}
+.grid{display:grid;grid-template-columns:repeat(2,1fr);gap:12px}.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
+.stat{background:#edf4ff;border-radius:10px;padding:14px;text-align:center}.stat strong{display:block;font-size:25px;color:#173f7a}
+.item{border:1px solid #e1e7f0;border-radius:10px;padding:14px;margin:10px 0}
+.small{font-size:12px;color:#6d7a8d}.success{background:#e1f6e9;color:#176a3b;padding:13px;border-radius:9px;margin-top:12px}.error{background:#ffe7e7;color:#9f2020;padding:13px;border-radius:9px;margin-top:12px}
+.badge{display:inline-block;padding:5px 9px;border-radius:999px;font-size:12px;font-weight:bold;background:#fff1c7;color:#805d00}.hadir{background:#dff5e7;color:#146c3b}.terlambat{background:#ffe5cf;color:#a54800}
+.toolbar{display:flex;gap:10px;flex-wrap:wrap;margin:12px 0}.toolbar input,.toolbar select{flex:1;min-width:180px}
+#reader{width:100%;max-width:500px;margin:15px auto}.qr-box{text-align:center;padding:14px;background:#fafbfd;border-radius:10px;margin-top:12px}.qr-box img{max-width:220px}
+table{width:100%;border-collapse:collapse;font-size:13px}th,td{padding:9px;border-bottom:1px solid #e5eaf1;text-align:left}.table-wrap{overflow-x:auto}
+.btn-danger{background:#b3261e}.btn-gray{background:#687789}
+@media(max-width:650px){.grid,.stats{grid-template-columns:1fr 1fr}nav button{padding:10px 5px;font-size:12px}}
+</style>
+</head>
+<body>
+<header>
+  <h1>SEKOLAHAN SERIBU BULAN</h1>
+  <p>Sistem Absensi Siswa dengan QR Code</p>
+</header>
+
+<nav>
+  <button id="scanTab" class="active" onclick="showPage('scan')">Scan</button>
+  <button id="studentTab" onclick="showPage('student')">Siswa</button>
+  <button id="reportTab" onclick="showPage('report')">Laporan</button>
+</nav>
+
+<main>
+<section id="scan">
+  <div class="card">
+    <h2>Scan QR Code Absensi</h2>
+    <p class="small">Arahkan kamera ke QR Code siswa untuk mencatat kehadiran.</p>
+    <div id="reader"></div>
+    <button id="startScan" onclick="startScanner()">Mulai Kamera</button>
+    <button id="stopScan" class="btn-gray hidden" onclick="stopScanner()">Hentikan Kamera</button>
+    <div id="scanResult"></div>
+  </div>
+
+  <div class="card">
+    <h2>Absensi Manual</h2>
+    <label>Kode siswa / NIS</label>
+    <input id="manualCode" placeholder="Masukkan kode QR atau NIS">
+    <button onclick="processAttendance(document.getElementById('manualCode').value)">Catat Kehadiran</button>
+  </div>
+</section>
+
+<section id="student" class="hidden">
+  <div class="card">
+    <h2>Tambah Siswa</h2>
+    <form id="studentForm">
+      <div class="grid">
+        <div><label>Nama lengkap *</label><input name="nama" required></div>
+        <div><label>NIS *</label><input name="nis" required></div>
+        <div><label>Kelas *</label><input name="kelas" required placeholder="Contoh: 6A"></div>
+        <div><label>Jenis kelamin</label><select name="jk"><option value="">Pilih</option><option>Laki-laki</option><option>Perempuan</option></select></div>
+      </div>
+      <button type="submit">Simpan Siswa & Buat QR Code</button>
+    </form>
+    <div id="studentResult"></div>
+  </div>
+
+  <div class="card">
+    <h2>Data Siswa</h2>
+    <div class="toolbar"><input id="studentSearch" placeholder="Cari nama, NIS, atau kelas..." oninput="renderStudents()"></div>
+    <div id="students"></div>
+  </div>
+</section>
+
+<section id="report" class="hidden">
+  <div class="card">
+    <h2>Dashboard Kehadiran Hari Ini</h2>
+    <div class="stats">
+      <div class="stat"><strong id="totalStudents">0</strong><span class="small">Total Siswa</span></div>
+      <div class="stat"><strong id="presentToday">0</strong><span class="small">Hadir</span></div>
+      <div class="stat"><strong id="lateToday">0</strong><span class="small">Terlambat</span></div>
+      <div class="stat"><strong id="absentToday">0</strong><span class="small">Belum Hadir</span></div>
+    </div>
+  </div>
+  <div class="card">
+    <h2>Riwayat Absensi</h2>
+    <div class="toolbar">
+      <input id="reportDate" type="date" onchange="renderReport()">
+      <select id="reportClass" onchange="renderReport()"><option value="">Semua Kelas</option></select>
+      <button onclick="exportCSV()">Ekspor CSV</button>
+    </div>
+    <div class="table-wrap">
+      <table><thead><tr><th>Waktu</th><th>Nama</th><th>NIS</th><th>Kelas</th><th>Status</th></tr></thead>
+      <tbody id="reportRows"></tbody></table>
+    </div>
+  </div>
+</section>
+</main>
+
+<!-- QR Scanner Library -->
+<script src="https://unpkg.com/html5-qrcode" type="text/javascript"></script>
+
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+import {
+  getFirestore, collection, addDoc, getDocs, query, where,
+  serverTimestamp
+} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+
+/* =====================================================
+   FIREBASE CONFIG
+   Ganti semua nilai di bawah dengan konfigurasi project Anda
+===================================================== */
+const firebaseConfig = {
+  apiKey: "GANTI_DENGAN_API_KEY",
+  authDomain: "GANTI_DENGAN_AUTH_DOMAIN",
+  projectId: "GANTI_DENGAN_PROJECT_ID",
+  storageBucket: "GANTI_DENGAN_STORAGE_BUCKET",
+  messagingSenderId: "GANTI_DENGAN_MESSAGING_SENDER_ID",
+  appId: "GANTI_DENGAN_APP_ID"
+};
+
+const app = initializeApp(firebaseConfig);
+const db = getFirestore(app);
+
+let scanner = null;
+let scannerRunning = false;
+let studentsCache = [];
+let attendanceCache = [];
+
+const todayString = () => new Date().toISOString().slice(0,10);
+document.getElementById('reportDate').value = todayString();
+
+window.showPage = function(page){
+  ['scan','student','report'].forEach(id=>{
+    document.getElementById(id).classList.toggle('hidden',id!==page);
+    document.getElementById(id+'Tab').classList.toggle('active',id===page);
+  });
+  if(page==='student') loadStudents();
+  if(page==='report') loadReportData();
+};
+
+function message(id, text, type='success'){
+  const el=document.getElementById(id);
+  el.className=type==='success'?'success':'error';
+  el.textContent=text;
+}
+
+window.startScanner = async function(){
+  try{
+    scanner = new Html5Qrcode("reader");
+    scannerRunning = true;
+    document.getElementById('startScan').classList.add('hidden');
+    document.getElementById('stopScan').classList.remove('hidden');
+
+    await scanner.start(
+      {facingMode:"environment"},
+      {fps:10,qrbox:{width:240,height:240}},
+      async decodedText=>{
+        await processAttendance(decodedText);
+        await stopScanner();
+      },
+      ()=>{}
+    );
+  }catch(error){
+    console.error(error);
+    message('scanResult','Kamera tidak dapat dibuka. Pastikan izin kamera diberikan dan website menggunakan HTTPS.','error');
+    scannerRunning=false;
+  }
+};
+
+window.stopScanner = async function(){
+  if(scanner && scannerRunning){
+    try{await scanner.stop();}catch(e){console.warn(e);}
+  }
+  scannerRunning=false;
+  scanner=null;
+  document.getElementById('startScan').classList.remove('hidden');
+  document.getElementById('stopScan').classList.add('hidden');
+  document.getElementById('reader').innerHTML='';
+};
+
+window.processAttendance = async function(code){
+  code=(code||'').trim();
+  if(!code){message('scanResult','Kode siswa belum diisi.','error');return;}
+
+  try{
+    const q=query(collection(db,'siswa'),where('qrCode','==',code));
+    const snap=await getDocs(q);
+    if(snap.empty){
+      message('scanResult','Siswa dengan kode tersebut tidak ditemukan.','error');
+      return;
+    }
+
+    const studentDoc=snap.docs[0];
+    const student={id:studentDoc.id,...studentDoc.data()};
+    const date=todayString();
+
+    // Cegah absensi ganda pada hari yang sama
+    const existing=query(
+      collection(db,'absensi'),
+      where('siswaId','==',student.id),
+      where('tanggal','==',date)
+    );
+    const existingSnap=await getDocs(existing);
+    if(!existingSnap.empty){
+      message('scanResult',`${student.nama} sudah melakukan absensi hari ini.`,'error');
+      return;
+    }
+
+    const now=new Date();
+    const hour=now.getHours();
+    const status=hour>=8?'Terlambat':'Hadir';
+
+    await addDoc(collection(db,'absensi'),{
+      siswaId:student.id,
+      nama:student.nama,
+      nis:student.nis,
+      kelas:student.kelas,
+      qrCode:code,
+      tanggal:date,
+      jam:now.toLocaleTimeString('id-ID'),
+      status,
+      createdAt:serverTimestamp()
+    });
+
+    message('scanResult',`Absensi berhasil! ${student.nama} tercatat ${status} pada ${now.toLocaleTimeString('id-ID')}.`);
+    document.getElementById('manualCode').value='';
+  }catch(error){
+    console.error(error);
+    message('scanResult','Gagal menyimpan absensi. Periksa Firebase dan koneksi internet.','error');
+  }
+};
+
+document.getElementById('studentForm').addEventListener('submit',async e=>{
+  e.preventDefault();
+  const form=Object.fromEntries(new FormData(e.target));
+  const qrCode='SSB-'+form.nis.trim().toUpperCase();
+
+  try{
+    const duplicate=await getDocs(query(collection(db,'siswa'),where('nis','==',form.nis.trim())));
+    if(!duplicate.empty){
+      message('studentResult','NIS tersebut sudah terdaftar.','error');
+      return;
+    }
+
+    await addDoc(collection(db,'siswa'),{
+      ...form,
+      nis:form.nis.trim(),
+      qrCode,
+      aktif:true,
+      createdAt:serverTimestamp()
+    });
+
+    message('studentResult',`Siswa berhasil disimpan. Kode QR: ${qrCode}`);
+    e.target.reset();
+    loadStudents();
+  }catch(error){
+    console.error(error);
+    message('studentResult','Gagal menyimpan data siswa.','error');
+  }
+});
+
+async function loadStudents(){
+  try{
+    const snap=await getDocs(collection(db,'siswa'));
+    studentsCache=snap.docs.map(d=>({id:d.id,...d.data()}));
+    renderStudents();
+    updateClassFilter();
+  }catch(error){
+    console.error(error);
+    document.getElementById('students').textContent='Gagal memuat data siswa.';
+  }
+}
+
+window.renderStudents=function(){
+  const keyword=(document.getElementById('studentSearch')?.value||'').toLowerCase();
+  const data=studentsCache.filter(s=>[s.nama,s.nis,s.kelas].join(' ').toLowerCase().includes(keyword));
+  const box=document.getElementById('students');
+  box.replaceChildren();
+
+  if(!data.length){box.textContent='Belum ada data siswa.';return;}
+
+  data.forEach(s=>{
+    const div=document.createElement('div');
+    div.className='item';
+    div.innerHTML=`<strong>${escapeHTML(s.nama)}</strong>
+      <p class="small">NIS: ${escapeHTML(s.nis)} · Kelas: ${escapeHTML(s.kelas)}</p>
+      <div class="qr-box">
+        <div id="qr-${s.id}"></div>
+        <p class="small">Kode: ${escapeHTML(s.qrCode)}</p>
+      </div>`;
+    box.append(div);
+    renderQR(`qr-${s.id}`,s.qrCode);
+  });
+};
+
+function renderQR(elementId,value){
+  const el=document.getElementById(elementId);
+  if(!el) return;
+  const img=document.createElement('img');
+  img.alt='QR Code siswa';
+  img.src='https://api.qrserver.com/v1/create-qr-code/?size=200x200&data='+encodeURIComponent(value);
+  el.append(img);
+}
+
+function escapeHTML(value){
+  const div=document.createElement('div');
+  div.textContent=value||'';
+  return div.innerHTML;
+}
+
+function updateClassFilter(){
+  const select=document.getElementById('reportClass');
+  const current=select.value;
+  const classes=[...new Set(studentsCache.map(s=>s.kelas).filter(Boolean))].sort();
+  select.innerHTML='<option value="">Semua Kelas</option>';
+  classes.forEach(k=>{
+    const o=document.createElement('option');o.value=k;o.textContent=k;select.append(o);
+  });
+  select.value=current;
+}
+
+async function loadReportData(){
+  try{
+    await loadStudents();
+    const snap=await getDocs(collection(db,'absensi'));
+    attendanceCache=snap.docs.map(d=>({id:d.id,...d.data()}));
+    renderReport();
+  }catch(error){
+    console.error(error);
+    document.getElementById('reportRows').innerHTML='<tr><td colspan="5">Gagal memuat laporan.</td></tr>';
+  }
+}
+
+window.renderReport=function(){
+  const date=document.getElementById('reportDate').value||todayString();
+  const kelas=document.getElementById('reportClass').value;
+  const todayData=attendanceCache.filter(a=>a.tanggal===todayString());
+
+  document.getElementById('totalStudents').textContent=studentsCache.length;
+  document.getElementById('presentToday').textContent=todayData.filter(a=>a.status==='Hadir').length;
+  document.getElementById('lateToday').textContent=todayData.filter(a=>a.status==='Terlambat').length;
+  const presentIds=new Set(todayData.map(a=>a.siswaId));
+  document.getElementById('absentToday').textContent=studentsCache.filter(s=>!presentIds.has(s.id)).length;
+
+  const data=attendanceCache.filter(a=>a.tanggal===date && (!kelas||a.kelas===kelas));
+  const body=document.getElementById('reportRows');
+  body.replaceChildren();
+
+  if(!data.length){
+    body.innerHTML='<tr><td colspan="5">Belum ada data absensi.</td></tr>';
+    return;
+  }
+
+  data.sort((a,b)=>(b.createdAt?.seconds||0)-(a.createdAt?.seconds||0));
+  data.forEach(a=>{
+    const tr=document.createElement('tr');
+    tr.innerHTML=`<td>${escapeHTML(a.jam)}</td><td>${escapeHTML(a.nama)}</td>
+      <td>${escapeHTML(a.nis)}</td><td>${escapeHTML(a.kelas)}</td>
+      <td><span class="badge ${a.status==='Hadir'?'hadir':'terlambat'}">${escapeHTML(a.status)}</span></td>`;
+    body.append(tr);
+  });
+};
+
+window.exportCSV=function(){
+  const date=document.getElementById('reportDate').value||todayString();
+  const kelas=document.getElementById('reportClass').value;
+  const data=attendanceCache.filter(a=>a.tanggal===date && (!kelas||a.kelas===kelas));
+  if(!data.length){alert('Tidak ada data untuk diekspor.');return;}
+
+  const fields=['tanggal','jam','nama','nis','kelas','status'];
+  const csv=[fields.join(','),...data.map(r=>fields.map(f=>
+    '"'+String(r[f]||'').replace(/"/g,'""')+'"').join(',')
+  )].join('\n');
+
+  const blob=new Blob(['\uFEFF'+csv],{type:'text/csv;charset=utf-8'});
+  const a=document.createElement('a');
+  a.href=URL.createObjectURL(blob);
+  a.download=`absensi-${date}.csv`;
+  a.click();
+  URL.revokeObjectURL(a.href);
+};
+
+loadStudents();
+</script>
+</body>
+</html>
